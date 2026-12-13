@@ -1,0 +1,58 @@
+name: Build Studio APK
+run-name: "Studio Build ${{ inputs.build_id }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_id:
+        description: "Unique Studio build ID under builds/<build_id>"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare Studio App Project
+        run: python3 scripts/prepare_build.py "${{ inputs.build_id }}"
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: 8.7
+
+      - name: Compile Signed Release APK
+        run: |
+          set -o pipefail
+          if ! gradle assembleRelease --no-daemon --console=plain 2>&1 | tee gradle_build.log; then
+            grep -E "(^e: |FAILURE:|What went wrong:|Execution failed|error:)" gradle_build.log | head -n 25 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+            exit 1
+          fi
+
+      - name: Prepare APK Artifact
+        run: |
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
+          ls -lh "$APK"
+          cp "$APK" "${STUDIO_APK_NAME}"
+
+      - name: Publish Studio Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: "build-${{ inputs.build_id }}"
+          name: "${{ env.STUDIO_APP_NAME }} v${{ env.STUDIO_VERSION }}"
+          body: "Built automatically with Xcluice Play Studio."
+          files: "${{ env.STUDIO_APK_NAME }}"
