@@ -1,0 +1,12 @@
+{
+  "buildId": "st_mxm2uhkx_jzyd",
+  "appName": "My Studio App",
+  "packageName": "com.xcluice.studio.mystudioapp",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "accentColor": "#D97757",
+  "permissions": [
+    "android.permission.INTERNET",
+    "android.permission.VIBRATE"
+  ]
+}
